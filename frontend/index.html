@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ActionHub — Project Command Center</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>tailwind.config={theme:{extend:{colors:{primary:'#1e3a5f',accent:'#f59e0b',success:'#10b981',danger:'#ef4444',surface:'#f8fafc'}}}}</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+body{font-family:'Inter',sans-serif}
+.tab-active{color:#1e3a5f;border-color:#1e3a5f;font-weight:600}
+.priority-critical{background:#fef2f2;color:#dc2626;border-left:3px solid #dc2626}
+.priority-high{background:#fff7ed;color:#ea580c;border-left:3px solid #ea580c}
+.priority-medium{background:#fffbeb;color:#d97706;border-left:3px solid #d97706}
+.priority-low{background:#f0fdf4;color:#16a34a;border-left:3px solid #16a34a}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-size:0.7rem;font-weight:600;text-transform:uppercase}
+.fade-in{animation:fadeIn .3s ease-in}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.sidebar{transition:transform .3s ease}
+@media(max-width:768px){.sidebar{transform:translateX(-100%);position:fixed;z-index:50;top:0;left:0;height:100vh}.sidebar.open{transform:translateX(0)}}
+</style>
+</head>
+<body class="bg-surface min-h-screen">
+
+<!-- App Shell -->
+<div id="app" class="flex min-h-screen">
+  <!-- Sidebar (desktop) -->
+  <aside id="sidebar" class="sidebar w-64 bg-primary text-white flex-shrink-0 flex flex-col">
+    <div class="p-4 border-b border-white/10">
+      <h1 class="text-xl font-bold flex items-center gap-2">⚡ ActionHub</h1>
+      <p class="text-xs text-white/60 mt-1">Project Command Center</p>
+    </div>
+    <nav class="flex-1 py-4" id="sidebar-nav">
+      <a onclick="navigate('dashboard')" class="nav-link flex items-center gap-3 px-4 py-3 hover:bg-white/10 cursor-pointer" data-page="dashboard">
+        <span>📊</span><span>Dashboard</span>
+      </a>
+      <a onclick="navigate('openpoints')" class="nav-link flex items-center gap-3 px-4 py-3 hover:bg-white/10 cursor-pointer" data-page="openpoints">
+        <span>📋</span><span>Open Points</span>
+      </a>
+      <a onclick="navigate('meetings')" class="nav-link flex items-center gap-3 px-4 py-3 hover:bg-white/10 cursor-pointer" data-page="meetings">
+        <span>🤝</span><span>Meetings</span>
+      </a>
+      <a onclick="navigate('projects')" class="nav-link flex items-center gap-3 px-4 py-3 hover:bg-white/10 cursor-pointer" data-page="projects">
+        <span>🏗️</span><span>Projects</span>
+      </a>
+      <a onclick="navigate('teams')" class="nav-link flex items-center gap-3 px-4 py-3 hover:bg-white/10 cursor-pointer" data-page="teams">
+        <span>👥</span><span>Teams</span>
+      </a>
+      <a onclick="navigate('analytics')" class="nav-link flex items-center gap-3 px-4 py-3 hover:bg-white/10 cursor-pointer" data-page="analytics">
+        <span>📈</span><span>Analytics</span>
+      </a>
+    </nav>
+    <div class="p-4 border-t border-white/10">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 bg-accent rounded-full flex items-center justify-center text-sm font-bold text-primary">BR</div>
+        <div><p class="text-sm font-medium">Bhaskar Rao</p><p class="text-xs text-white/50">Admin</p></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 flex flex-col min-h-screen pb-16 md:pb-0">
+    <!-- Top Bar -->
+    <header class="bg-white border-b px-4 py-3 flex items-center justify-between sticky top-0 z-40">
+      <div class="flex items-center gap-3">
+        <button onclick="toggleSidebar()" class="md:hidden text-xl">☰</button>
+        <h2 id="page-title" class="font-semibold text-primary text-lg">Dashboard</h2>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="showCreateModal()" class="bg-primary text-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-primary/90">+ New Item</button>
+        <div class="relative">
+          <button onclick="navigate('notifications')" class="text-xl relative">🔔<span id="notif-badge" class="absolute -top-1 -right-1 bg-danger text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">5</span></button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Page Content -->
+    <div id="content" class="flex-1 p-4 md:p-6 overflow-auto"></div>
+  </main>
+</div>
+
+<!-- Bottom Tabs (Mobile) -->
+<nav class="fixed bottom-0 left-0 right-0 bg-white border-t flex md:hidden z-50">
+  <button onclick="navigate('dashboard')" class="flex-1 py-2 flex flex-col items-center text-xs text-gray-500 btab" data-page="dashboard"><span class="text-lg">📊</span>Home</button>
+  <button onclick="navigate('openpoints')" class="flex-1 py-2 flex flex-col items-center text-xs text-gray-500 btab" data-page="openpoints"><span class="text-lg">📋</span>Points</button>
+  <button onclick="showCreateModal()" class="flex-1 py-2 flex flex-col items-center text-xs"><span class="text-lg bg-primary text-white w-10 h-10 rounded-full flex items-center justify-center">+</span></button>
+  <button onclick="navigate('meetings')" class="flex-1 py-2 flex flex-col items-center text-xs text-gray-500 btab" data-page="meetings"><span class="text-lg">🤝</span>Meets</button>
+  <button onclick="navigate('analytics')" class="flex-1 py-2 flex flex-col items-center text-xs text-gray-500 btab" data-page="analytics"><span class="text-lg">📈</span>More</button>
+</nav>
+
+<!-- Create Modal -->
+<div id="create-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end md:items-center justify-center">
+  <div class="bg-white w-full md:w-[500px] md:rounded-xl rounded-t-xl max-h-[90vh] overflow-auto">
+    <div class="p-4 border-b flex justify-between items-center">
+      <h3 class="font-semibold text-primary">New Action Item</h3>
+      <button onclick="hideCreateModal()" class="text-gray-400 text-xl">&times;</button>
+    </div>
+    <form id="create-form" class="p-4 space-y-3" onsubmit="createItem(event)">
+      <input name="title" placeholder="Title *" required class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none">
+      <textarea name="description" placeholder="Description" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"></textarea>
+      <div class="grid grid-cols-2 gap-3">
+        <select name="project_id" required class="border rounded-lg px-3 py-2 text-sm">
+          <option value="">Project *</option>
+          <option value="p1">Minda Plant Setup</option>
+          <option value="p2">Corporate Operations</option>
+          <option value="p3">Internal Engineering</option>
+        </select>
+        <select name="priority" class="border rounded-lg px-3 py-2 text-sm">
+          <option value="medium">Medium Priority</option>
+          <option value="critical">🔴 Critical</option>
+          <option value="high">🟠 High</option>
+          <option value="low">🟢 Low</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <select name="assigned_to" required class="border rounded-lg px-3 py-2 text-sm">
+          <option value="">Assign To *</option>
+          <option value="u2">Nilesh Borole</option>
+          <option value="u3">Deepali Danake</option>
+          <option value="u4">Pradeep Kumar</option>
+          <option value="u5">Jobi Mathew</option>
+          <option value="u6">Madan Acharya</option>
+          <option value="u7">Kartik Verma</option>
+        </select>
+        <input name="target_date" type="date" class="border rounded-lg px-3 py-2 text-sm">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <select name="type" class="border rounded-lg px-3 py-2 text-sm">
+          <option value="action">Action Item</option>
+          <option value="info">Information</option>
+          <option value="decision">Decision</option>
+        </select>
+        <select name="source" class="border rounded-lg px-3 py-2 text-sm">
+          <option value="direct">Direct</option>
+          <option value="meeting">From Meeting</option>
+          <option value="whatsapp">WhatsApp</option>
+          <option value="email">Email</option>
+        </select>
+      </div>
+      <textarea name="source_reference" placeholder="Source reference (paste WhatsApp message, email subject, etc.)" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
+      <button type="submit" class="w-full bg-primary text-white py-2.5 rounded-lg font-medium hover:bg-primary/90">Create Action Item</button>
+    </form>
+  </div>
+</div>
+
+<!-- Detail Modal -->
+<div id="detail-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end md:items-center justify-center">
+  <div class="bg-white w-full md:w-[600px] md:rounded-xl rounded-t-xl max-h-[90vh] overflow-auto">
+    <div id="detail-content"></div>
+  </div>
+</div>
+
+<!-- Overlay for sidebar -->
+<div id="sidebar-overlay" class="fixed inset-0 bg-black/30 z-40 hidden md:hidden" onclick="toggleSidebar()"></div>
+
+<script>
+// ==================== MOCK DATA ====================
+const USERS = [
+  {id:'u1',name:'Bhaskar Rao',email:'bhaskar@company.com',role:'admin',team_id:'t1',phone:'+91-9876543210'},
+  {id:'u2',name:'Nilesh Borole',email:'nilesh@company.com',role:'manager',team_id:'t1',phone:'+91-9876543211'},
+  {id:'u3',name:'Deepali Danake',email:'deepali@company.com',role:'manager',team_id:'t2',phone:'+91-9876543212'},
+  {id:'u4',name:'Pradeep Kumar',email:'pradeep@company.com',role:'member',team_id:'t2',phone:'+91-9876543213'},
+  {id:'u5',name:'Jobi Mathew',email:'jobi@company.com',role:'member',team_id:'t3',phone:'+91-9876543214'},
+  {id:'u6',name:'Madan Acharya',email:'madan@company.com',role:'manager',team_id:'t3',phone:'+91-9876543215'},
+  {id:'u7',name:'Kartik Verma',email:'kartik@company.com',role:'member',team_id:'t4',phone:'+91-9876543216'},
+  {id:'u8',name:'Amit Singh',email:'amit@company.com',role:'member',team_id:'t1',phone:'+91-9876543217'},
+  {id:'u9',name:'Ravi Shankar',email:'ravi@company.com',role:'member',team_id:'t4',phone:'+91-9876543218'},
+  {id:'u10',name:'Suresh Nair',email:'suresh@company.com',role:'member',team_id:'t2',phone:'+91-9876543219'},
+];
+
+const PROJECTS = [
+  {id:'p1',name:'Minda Plant Setup',description:'New manufacturing plant setup with assembly lines, electrical systems, and office design',status:'active',manager_id:'u1',start_date:'2024-01-15',target_date:'2026-07-01'},
+  {id:'p2',name:'Corporate Operations',description:'Corporate team coordination, management committee meetings, and cross-functional alignment',status:'active',manager_id:'u2',start_date:'2025-06-01',target_date:'2026-12-31'},
+  {id:'p3',name:'Internal Engineering',description:'Engineering team processes, assembly line setup, and quality systems',status:'active',manager_id:'u6',start_date:'2025-09-01',target_date:'2026-06-30'},
+];
+
+const TEAMS = [
+  {id:'t1',name:'Management',description:'Senior leadership and project management',manager_id:'u1',project_id:'p1',members:['u1','u2','u8']},
+  {id:'t2',name:'Corporate',description:'Corporate functions and administration',manager_id:'u3',project_id:'p2',members:['u3','u4','u10']},
+  {id:'t3',name:'Process Engineering',description:'Manufacturing process design and optimization',manager_id:'u6',project_id:'p3',members:['u5','u6']},
+  {id:'t4',name:'Plant Operations',description:'Plant floor operations and maintenance',manager_id:'u7',project_id:'p1',members:['u7','u9']},
+];
+
+const MEETINGS = [
+  {id:'m1',title:'Weekly Management Review',type:'weekly',project_id:'p1',created_by:'u1',meeting_date:'2026-03-07',attendees:['u1','u2','u3','u6'],summary:'Reviewed plant setup progress. Electrical panel placement approved. Assembly line timeline confirmed for July.'},
+  {id:'m2',title:'Minda Project Coordination',type:'cross_functional',project_id:'p1',created_by:'u1',meeting_date:'2026-03-05',attendees:['u1','u2','u4','u7'],summary:'Office design feedback received from Minda. Need to consolidate team feedback and respond by March 12.'},
+  {id:'m3',title:'CEO Monthly Review',type:'ceo',project_id:'p2',created_by:'u2',meeting_date:'2026-03-01',attendees:['u1','u2','u3'],summary:'Quarterly targets reviewed. China component sourcing approved. New hiring plan for Q2.'},
+  {id:'m4',title:'Daily Standup - Engineering',type:'daily',project_id:'p3',created_by:'u6',meeting_date:'2026-03-09',attendees:['u5','u6','u9'],summary:'SMT line calibration pending. Need power cable routing decision.'},
+  {id:'m5',title:'MMC Feed Review',type:'townhall',project_id:'p2',created_by:'u1',meeting_date:'2026-02-28',attendees:['u1','u2','u3','u4','u5','u6'],summary:'Management committee updates shared. Budget approval for Q2 equipment purchases.'},
+];
+
+const now = new Date();
+const d = (days) => { const dt = new Date(now); dt.setDate(dt.getDate() + days); return dt.toISOString().split('T')[0]; };
+
+let ACTION_ITEMS = [
+  {id:'a1',meeting_id:'m2',project_id:'p1',title:'Consolidate office design feedback from all teams',description:'Minda sent office design document. Need feedback from seating, meeting room, reception teams. Consolidate and send back.',type:'action',status:'open',priority:'critical',assigned_to:'u2',assigned_by:'u1',source:'meeting',source_reference:'Minda Project meeting Mar 5',target_date:d(-2),created_at:'2026-03-05'},
+  {id:'a2',meeting_id:'m1',project_id:'p1',title:'Verify electrical panel placement per drawing',description:'Nilesh and Bhaskar to check electrical panels placed at location as per drawing for final installation.',type:'action',status:'in_progress',priority:'high',assigned_to:'u2',assigned_by:'u1',source:'meeting',source_reference:'Weekly review Mar 7',target_date:d(3),created_at:'2026-03-07'},
+  {id:'a3',meeting_id:null,project_id:'p1',title:'Power cable routing for assembly line — cables must not be visible',description:'Assembly line power setup. 440V panel installed. Route cables properly, nothing visible on floor or walkways.',type:'action',status:'open',priority:'critical',assigned_to:'u7',assigned_by:'u1',source:'whatsapp',source_reference:'WhatsApp from contractor: "kindly check for further final installation"',target_date:d(1),created_at:'2026-03-08'},
+  {id:'a4',meeting_id:'m1',project_id:'p1',title:'Toilet proximity check — max distance from SMT line workstation',description:'Government regulation: max distance to toilet from workstation. Check with architect and confirm placement.',type:'action',status:'open',priority:'medium',assigned_to:'u5',assigned_by:'u6',source:'meeting',target_date:d(7),created_at:'2026-03-07'},
+  {id:'a5',meeting_id:'m3',project_id:'p2',title:'Plan China travel for component pickup — March 11',description:'50 components to be picked up from Shenzhen supplier. Coordinate with China consultant. Deliver by March 11 night.',type:'action',status:'closed',priority:'critical',assigned_to:'u1',assigned_by:'u1',source:'direct',target_date:'2026-03-11',closed_date:'2026-03-09',created_at:'2026-03-09'},
+  {id:'a6',meeting_id:null,project_id:'p1',title:'Dust clearance system at plant gate entrance',description:'Customer/employee entry flow: gate → dust clearance → apron change → workspace. Design dust clearance area.',type:'action',status:'open',priority:'high',assigned_to:'u9',assigned_by:'u1',source:'direct',target_date:d(14),created_at:'2026-02-20'},
+  {id:'a7',meeting_id:'m4',project_id:'p3',title:'SMT line calibration — pending since Feb',description:'SMT assembly line calibration. Was supposed to be done in February. Still pending.',type:'action',status:'overdue',priority:'high',assigned_to:'u5',assigned_by:'u6',source:'meeting',target_date:'2026-02-28',created_at:'2026-02-15'},
+  {id:'a8',meeting_id:null,project_id:'p2',title:'Send Honda meeting agenda to Bhaskar Pal — March 12',description:'Honda meeting on March 12. Send agenda and prep docs.',type:'action',status:'open',priority:'medium',assigned_to:'u3',assigned_by:'u1',source:'email',source_reference:'Email from Chikushian team',target_date:d(2),created_at:'2026-03-08'},
+  {id:'a9',meeting_id:'m5',project_id:'p2',title:'Q2 equipment purchase budget approval follow-up',description:'Budget was discussed in MMC. Need final sign-off from CFO.',type:'action',status:'in_progress',priority:'medium',assigned_to:'u4',assigned_by:'u2',source:'meeting',target_date:d(5),created_at:'2026-02-28'},
+  {id:'a10',meeting_id:null,project_id:'p1',title:'Worker flow path design: gate to workspace — all steps documented',description:'Full worker journey: enter gate → dust clear → change apron → enter plant → reach workstation. Document every step with distances.',type:'action',status:'open',priority:'high',assigned_to:'u7',assigned_by:'u1',source:'direct',target_date:d(10),created_at:'2026-03-01'},
+  {id:'a11',meeting_id:'m1',project_id:'p1',title:'Office seating layout — assign to individual team member',description:'Break office design into: seating (1 person), meeting room + TV/whiteboard (1 person), reception (1 person).',type:'decision',status:'closed',priority:'medium',assigned_to:'u2',assigned_by:'u1',source:'meeting',target_date:'2026-03-08',closed_date:'2026-03-08',created_at:'2026-03-07'},
+  {id:'a12',meeting_id:null,project_id:'p3',title:'Assembly line layout drawing review with architect',description:'Review current assembly line layout. Check power points, cable routing, workstation spacing per regulations.',type:'action',status:'open',priority:'high',assigned_to:'u6',assigned_by:'u1',source:'email',target_date:d(4),created_at:'2026-03-06'},
+  {id:'a13',meeting_id:null,project_id:'p1',title:'Architect constraints document — government regulations list',description:'Get complete list of government regulations from architect: distances, safety, fire exits, toilet proximity, ventilation.',type:'info',status:'open',priority:'medium',assigned_to:'u9',assigned_by:'u7',source:'direct',target_date:d(8),created_at:'2026-03-04'},
+  {id:'a14',meeting_id:'m3',project_id:'p2',title:'Q2 hiring plan — 3 engineers + 2 operators',description:'CEO approved hiring. Draft JDs and start recruiting.',type:'action',status:'open',priority:'medium',assigned_to:'u3',assigned_by:'u2',source:'meeting',target_date:d(15),created_at:'2026-03-01'},
+  {id:'a15',meeting_id:null,project_id:'p1',title:'Meeting room AV setup — TV, whiteboard, video conferencing',description:'Meeting room needs TV, whiteboard, camera for video calls. Spec and order.',type:'action',status:'open',priority:'low',assigned_to:'u8',assigned_by:'u2',source:'direct',target_date:d(20),created_at:'2026-03-02'},
+  {id:'a16',meeting_id:null,project_id:'p3',title:'Process engineering SOP documentation',description:'Document all standard operating procedures for new assembly line.',type:'action',status:'in_progress',priority:'medium',assigned_to:'u5',assigned_by:'u6',source:'direct',target_date:d(12),created_at:'2026-02-25'},
+  {id:'a17',meeting_id:'m2',project_id:'p1',title:'Minda office design — divide feedback areas among team',description:'Office design doc from Minda. Divide: seating → Nilesh, meeting room → Kartik, reception → Deepali, common areas → Pradeep.',type:'decision',status:'closed',priority:'high',assigned_to:'u1',assigned_by:'u1',source:'meeting',target_date:'2026-03-06',closed_date:'2026-03-06',created_at:'2026-03-05'},
+  {id:'a18',meeting_id:null,project_id:'p1',title:'Plant 25-year maintenance plan outline',description:'Outline long-term maintenance plan for plant lifecycle. Initial draft.',type:'info',status:'open',priority:'low',assigned_to:'u6',assigned_by:'u1',source:'direct',target_date:d(30),created_at:'2026-02-20'},
+  {id:'a19',meeting_id:null,project_id:'p2',title:'Weekly open points email to all managers',description:'Every Monday send consolidated open points to all team managers.',type:'action',status:'open',priority:'medium',assigned_to:'u3',assigned_by:'u1',source:'direct',target_date:d(0),created_at:'2026-03-02'},
+  {id:'a20',meeting_id:'m4',project_id:'p3',title:'Check 440V panel safety clearance zone',description:'440V electrical panel needs safety clearance zone around it. Verify with safety engineer.',type:'action',status:'open',priority:'critical',assigned_to:'u9',assigned_by:'u6',source:'meeting',target_date:d(2),created_at:'2026-03-09'},
+  // More items for volume
+  {id:'a21',meeting_id:null,project_id:'p1',title:'Reception area design — visitor flow from gate to front desk',type:'action',status:'open',priority:'medium',assigned_to:'u4',assigned_by:'u2',source:'direct',target_date:d(9),created_at:'2026-03-03'},
+  {id:'a22',meeting_id:null,project_id:'p2',title:'Update employee onboarding SOP for new plant',type:'action',status:'open',priority:'low',assigned_to:'u10',assigned_by:'u3',source:'direct',target_date:d(18),created_at:'2026-02-28'},
+  {id:'a23',meeting_id:null,project_id:'p3',title:'Ventilation system specs for SMT room',type:'action',status:'in_progress',priority:'high',assigned_to:'u5',assigned_by:'u6',source:'email',target_date:d(5),created_at:'2026-03-04'},
+  {id:'a24',meeting_id:null,project_id:'p1',title:'Fire exit placement — comply with NFPA standards',type:'action',status:'open',priority:'critical',assigned_to:'u7',assigned_by:'u1',source:'direct',target_date:d(6),created_at:'2026-03-01'},
+  {id:'a25',meeting_id:null,project_id:'p2',title:'Quarterly report for management committee',type:'action',status:'open',priority:'medium',assigned_to:'u4',assigned_by:'u2',source:'meeting',target_date:d(11),created_at:'2026-03-05'},
+  {id:'a26',meeting_id:null,project_id:'p1',title:'Parking lot marking and visitor parking allocation',type:'action',status:'open',priority:'low',assigned_to:'u9',assigned_by:'u7',source:'direct',target_date:d(25),created_at:'2026-02-22'},
+  {id:'a27',meeting_id:null,project_id:'p3',title:'ESD protection zones marking on floor plan',type:'action',status:'open',priority:'high',assigned_to:'u6',assigned_by:'u1',source:'direct',target_date:d(7),created_at:'2026-03-06'},
+  {id:'a28',meeting_id:null,project_id:'p1',title:'Security camera placement plan — gate + warehouse + assembly',type:'action',status:'open',priority:'medium',assigned_to:'u8',assigned_by:'u2',source:'whatsapp',target_date:d(13),created_at:'2026-03-03'},
+  {id:'a29',meeting_id:null,project_id:'p2',title:'Travel policy update for international trips',type:'info',status:'closed',priority:'low',assigned_to:'u3',assigned_by:'u1',source:'email',target_date:'2026-03-05',closed_date:'2026-03-07',created_at:'2026-02-25'},
+  {id:'a30',meeting_id:null,project_id:'p3',title:'Compressed air line routing for assembly stations',type:'action',status:'open',priority:'medium',assigned_to:'u5',assigned_by:'u6',source:'direct',target_date:d(10),created_at:'2026-03-07'},
+  {id:'a31',meeting_id:null,project_id:'p1',title:'Emergency assembly point designation and signage',type:'action',status:'open',priority:'medium',assigned_to:'u9',assigned_by:'u7',source:'direct',target_date:d(16),created_at:'2026-03-01'},
+  {id:'a32',meeting_id:null,project_id:'p1',title:'Canteen setup — capacity for 50 people, ventilation, hygiene',type:'action',status:'open',priority:'low',assigned_to:'u4',assigned_by:'u2',source:'meeting',target_date:d(22),created_at:'2026-02-28'},
+];
+
+const REMARKS = [
+  {id:'r1',action_item_id:'a1',user_id:'u2',remark:'Started collecting feedback. Seating layout assigned to me, meeting room to Kartik.',created_at:'2026-03-06'},
+  {id:'r2',action_item_id:'a1',user_id:'u2',remark:'Kartik sent meeting room feedback. Still waiting on Deepali for reception area.',created_at:'2026-03-07'},
+  {id:'r3',action_item_id:'a1',user_id:'u1',remark:'This is overdue. Need consolidated feedback TODAY. Minda is waiting.',created_at:'2026-03-09'},
+  {id:'r4',action_item_id:'a2',user_id:'u2',remark:'Visited site. Panels placed correctly per drawing. Need to verify cable routing next.',created_at:'2026-03-08'},
+  {id:'r5',action_item_id:'a5',user_id:'u1',remark:'Found consultant in China. He will pick up components from Shenzhen and deliver by March 11.',created_at:'2026-03-09'},
+  {id:'r6',action_item_id:'a5',user_id:'u1',remark:'Confirmed. Consultant is on it. Components will be delivered on time. CLOSED.',created_at:'2026-03-09'},
+  {id:'r7',action_item_id:'a7',user_id:'u5',remark:'Calibration tool ordered. Waiting for delivery.',created_at:'2026-02-20'},
+  {id:'r8',action_item_id:'a7',user_id:'u6',remark:'This has been pending for too long. Need to escalate.',created_at:'2026-03-05'},
+  {id:'r9',action_item_id:'a9',user_id:'u4',remark:'Sent email to CFO office. Expecting response by end of week.',created_at:'2026-03-03'},
+  {id:'r10',action_item_id:'a16',user_id:'u5',remark:'Draft SOP for stations 1-5 complete. Working on stations 6-10.',created_at:'2026-03-05'},
+  {id:'r11',action_item_id:'a3',user_id:'u7',remark:'Discussed with electrician. Proposing cable tray on ceiling. Need approval.',created_at:'2026-03-09'},
+  {id:'r12',action_item_id:'a23',user_id:'u5',remark:'Spec document drafted. Sent to vendor for quotation.',created_at:'2026-03-07'},
+];
+
+// Save to localStorage
+function saveItems() { localStorage.setItem('actionhub_items', JSON.stringify(ACTION_ITEMS)); }
+function loadItems() { const s = localStorage.getItem('actionhub_items'); if(s) ACTION_ITEMS = JSON.parse(s); }
+loadItems();
+
+// ==================== HELPERS ====================
+const getUser = id => USERS.find(u => u.id === id) || {name:'Unknown'};
+const getProject = id => PROJECTS.find(p => p.id === id) || {name:'Unknown'};
+const getTeam = id => TEAMS.find(t => t.id === id) || {name:'Unknown'};
+const getRemarks = itemId => REMARKS.filter(r => r.action_item_id === itemId).sort((a,b) => b.created_at.localeCompare(a.created_at));
+const isOverdue = item => item.status !== 'closed' && item.target_date && new Date(item.target_date) < new Date(new Date().toISOString().split('T')[0]);
+const daysUntil = date => { if(!date) return null; return Math.ceil((new Date(date) - new Date(new Date().toISOString().split('T')[0]))/(1000*60*60*24)); };
+
+function priorityBadge(p) {
+  const colors = {critical:'bg-red-100 text-red-700',high:'bg-orange-100 text-orange-700',medium:'bg-amber-100 text-amber-700',low:'bg-green-100 text-green-700'};
+  return `<span class="badge ${colors[p]||''}">${p}</span>`;
+}
+function statusBadge(s) {
+  const colors = {open:'bg-blue-100 text-blue-700',in_progress:'bg-purple-100 text-purple-700',closed:'bg-green-100 text-green-700',overdue:'bg-red-100 text-red-700'};
+  const labels = {open:'Open',in_progress:'In Progress',closed:'Closed',overdue:'Overdue'};
+  return `<span class="badge ${colors[s]||''}">${labels[s]||s}</span>`;
+}
+function sourceBadge(s) {
+  const icons = {meeting:'🤝',whatsapp:'💬',email:'📧',direct:'📌'};
+  return `<span class="text-xs text-gray-500">${icons[s]||'📌'} ${s}</span>`;
+}
+function typeBadge(t) {
+  const icons = {action:'⚡',info:'ℹ️',decision:'✅'};
+  return `<span class="text-xs">${icons[t]||''} ${t}</span>`;
+}
+
+// ==================== NAVIGATION ====================
+let currentPage = 'dashboard';
+let currentFilters = {project:'',status:'',priority:'',assigned:'',source:'',search:''};
+
+function navigate(page) {
+  currentPage = page;
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('bg-white/20'));
+  document.querySelectorAll('.btab').forEach(b => b.classList.remove('text-primary','font-semibold'));
+  document.querySelector(`.nav-link[data-page="${page}"]`)?.classList.add('bg-white/20');
+  document.querySelector(`.btab[data-page="${page}"]`)?.classList.add('text-primary','font-semibold');
+  const titles = {dashboard:'Dashboard',openpoints:'Open Points List',meetings:'Meetings',projects:'Projects',teams:'Teams',analytics:'Analytics',notifications:'Notifications'};
+  document.getElementById('page-title').textContent = titles[page] || page;
+  render();
+  // Close sidebar on mobile
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.add('hidden');
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebar-overlay').classList.toggle('hidden');
+}
+
+function showCreateModal() { document.getElementById('create-modal').classList.remove('hidden'); }
+function hideCreateModal() { document.getElementById('create-modal').classList.add('hidden'); document.getElementById('create-form').reset(); }
+function showDetailModal(id) { renderDetail(id); document.getElementById('detail-modal').classList.remove('hidden'); }
+function hideDetailModal() { document.getElementById('detail-modal').classList.add('hidden'); }
+
+// ==================== RENDER ====================
+function render() {
+  const c = document.getElementById('content');
+  switch(currentPage) {
+    case 'dashboard': c.innerHTML = renderDashboard(); break;
+    case 'openpoints': c.innerHTML = renderOpenPoints(); break;
+    case 'meetings': c.innerHTML = renderMeetings(); break;
+    case 'projects': c.innerHTML = renderProjects(); break;
+    case 'teams': c.innerHTML = renderTeams(); break;
+    case 'analytics': c.innerHTML = renderAnalytics(); setTimeout(initCharts, 100); break;
+    case 'notifications': c.innerHTML = renderNotifications(); break;
+    default: c.innerHTML = renderDashboard();
+  }
+}
+
+// ==================== DASHBOARD ====================
+function renderDashboard() {
+  const items = ACTION_ITEMS;
+  const open = items.filter(i => i.status === 'open' || i.status === 'in_progress').length;
+  const overdue = items.filter(i => isOverdue(i) || i.status === 'overdue').length;
+  const dueToday = items.filter(i => i.target_date === new Date().toISOString().split('T')[0] && i.status !== 'closed').length;
+  const closedWeek = items.filter(i => i.status === 'closed' && i.closed_date && daysUntil(i.closed_date) >= -7).length;
+  
+  const myItems = items.filter(i => i.status !== 'closed').sort((a,b) => {
+    const pa = {critical:0,high:1,medium:2,low:3};
+    return (pa[a.priority]||2) - (pa[b.priority]||2);
+  }).slice(0, 10);
+
+  return `<div class="fade-in space-y-6">
+    <!-- Welcome -->
+    <div class="bg-gradient-to-r from-primary to-primary/80 text-white rounded-xl p-5">
+      <h2 class="text-xl font-bold">Good ${new Date().getHours()<12?'Morning':new Date().getHours()<17?'Afternoon':'Evening'}, Bhaskar</h2>
+      <p class="text-white/70 mt-1">You have <strong>${overdue}</strong> overdue items that need attention.</p>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="bg-white rounded-xl p-4 border shadow-sm">
+        <p class="text-2xl font-bold text-primary">${open}</p>
+        <p class="text-xs text-gray-500 mt-1">Open Items</p>
+      </div>
+      <div class="bg-white rounded-xl p-4 border shadow-sm border-l-4 border-l-danger">
+        <p class="text-2xl font-bold text-danger">${overdue}</p>
+        <p class="text-xs text-gray-500 mt-1">Overdue 🔥</p>
+      </div>
+      <div class="bg-white rounded-xl p-4 border shadow-sm border-l-4 border-l-accent">
+        <p class="text-2xl font-bold text-accent">${dueToday}</p>
+        <p class="text-xs text-gray-500 mt-1">Due Today</p>
+      </div>
+      <div class="bg-white rounded-xl p-4 border shadow-sm border-l-4 border-l-success">
+        <p class="text-2xl font-bold text-success">${closedWeek}</p>
+        <p class="text-xs text-gray-500 mt-1">Closed (7d)</p>
+      </div>
+    </div>
+
+    <!-- Critical / Overdue Items -->
+    <div>
+      <h3 class="font-semibold text-primary mb-3">🔥 Needs Attention</h3>
+      <div class="space-y-2">
+        ${myItems.filter(i => isOverdue(i) || i.priority === 'critical' || i.status === 'overdue').map(i => itemCard(i)).join('')}
+      </div>
+    </div>
+
+    <!-- Recent Items -->
+    <div>
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-semibold text-primary">📋 Recent Action Items</h3>
+        <button onclick="navigate('openpoints')" class="text-sm text-primary hover:underline">View All →</button>
+      </div>
+      <div class="space-y-2">
+        ${myItems.slice(0,7).map(i => itemCard(i)).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function itemCard(item) {
+  const user = getUser(item.assigned_to);
+  const project = getProject(item.project_id);
+  const ov = isOverdue(item);
+  const days = daysUntil(item.target_date);
+  const daysText = days === null ? '' : days < 0 ? `<span class="text-red-600 font-semibold">${Math.abs(days)}d overdue</span>` : days === 0 ? `<span class="text-amber-600 font-semibold">Due today</span>` : `<span class="text-gray-500">${days}d left</span>`;
+  const remarks = getRemarks(item.id);
+  const lastRemark = remarks[0];
+  
+  return `<div onclick="showDetailModal('${item.id}')" class="bg-white rounded-lg p-3 border shadow-sm hover:shadow-md transition cursor-pointer ${ov?'border-l-4 border-l-red-500':''}">
+    <div class="flex justify-between items-start gap-2">
+      <div class="flex-1 min-w-0">
+        <p class="font-medium text-sm text-gray-900 truncate">${item.title}</p>
+        <div class="flex flex-wrap items-center gap-2 mt-1.5">
+          ${priorityBadge(item.priority)} ${statusBadge(ov && item.status!=='closed'?'overdue':item.status)}
+          <span class="text-xs text-gray-400">${project.name}</span>
+        </div>
+        ${lastRemark ? `<p class="text-xs text-gray-400 mt-1.5 truncate">💬 ${lastRemark.remark}</p>` : ''}
+      </div>
+      <div class="text-right flex-shrink-0">
+        <div class="w-7 h-7 bg-primary/10 rounded-full flex items-center justify-center text-[10px] font-bold text-primary" title="${user.name}">${user.name.split(' ').map(n=>n[0]).join('')}</div>
+        <p class="text-[10px] mt-1">${daysText}</p>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ==================== OPEN POINTS LIST ====================
+function renderOpenPoints() {
+  let items = [...ACTION_ITEMS];
+  // Apply filters
+  if(currentFilters.project) items = items.filter(i => i.project_id === currentFilters.project);
+  if(currentFilters.status) {
+    if(currentFilters.status === 'overdue') items = items.filter(i => isOverdue(i) || i.status === 'overdue');
+    else items = items.filter(i => i.status === currentFilters.status);
+  }
+  if(currentFilters.priority) items = items.filter(i => i.priority === currentFilters.priority);
+  if(currentFilters.assigned) items = items.filter(i => i.assigned_to === currentFilters.assigned);
+  if(currentFilters.source) items = items.filter(i => i.source === currentFilters.source);
+  if(currentFilters.search) { const s = currentFilters.search.toLowerCase(); items = items.filter(i => i.title.toLowerCase().includes(s) || (i.description||'').toLowerCase().includes(s)); }
+  
+  // Sort: overdue first, then by priority, then by date
+  items.sort((a,b) => {
+    if(isOverdue(a) && !isOverdue(b)) return -1;
+    if(!isOverdue(a) && isOverdue(b)) return 1;
+    const pp = {critical:0,high:1,medium:2,low:3};
+    if(pp[a.priority] !== pp[b.priority]) return pp[a.priority] - pp[b.priority];
+    return (a.target_date||'9').localeCompare(b.target_date||'9');
+  });
+
+  const counts = {
+    all: ACTION_ITEMS.length,
+    open: ACTION_ITEMS.filter(i => i.status === 'open').length,
+    in_progress: ACTION_ITEMS.filter(i => i.status === 'in_progress').length,
+    overdue: ACTION_ITEMS.filter(i => isOverdue(i) || i.status === 'overdue').length,
+    closed: ACTION_ITEMS.filter(i => i.status === 'closed').length,
+  };
+
+  return `<div class="fade-in space-y-4">
+    <!-- Search -->
+    <div class="flex gap-2">
+      <input type="text" placeholder="🔍 Search action items..." class="flex-1 border rounded-lg px-3 py-2 text-sm" value="${currentFilters.search}" oninput="currentFilters.search=this.value;render()">
+    </div>
+    
+    <!-- Status Tabs -->
+    <div class="flex gap-1 overflow-x-auto pb-1">
+      ${['','open','in_progress','overdue','closed'].map(s => {
+        const labels = {'':'All','open':'Open','in_progress':'In Progress','overdue':'Overdue','closed':'Closed'};
+        const key = s || 'all';
+        const active = currentFilters.status === s;
+        return `<button onclick="currentFilters.status='${s}';render()" class="px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${active?'bg-primary text-white':'bg-white text-gray-600 border'}">${labels[s]} (${counts[key]})</button>`;
+      }).join('')}
+    </div>
+
+    <!-- Filters -->
+    <div class="flex gap-2 overflow-x-auto pb-1">
+      <select onchange="currentFilters.project=this.value;render()" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+        <option value="">All Projects</option>
+        ${PROJECTS.map(p => `<option value="${p.id}" ${currentFilters.project===p.id?'selected':''}>${p.name}</option>`).join('')}
+      </select>
+      <select onchange="currentFilters.priority=this.value;render()" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+        <option value="">All Priorities</option>
+        <option value="critical" ${currentFilters.priority==='critical'?'selected':''}>🔴 Critical</option>
+        <option value="high" ${currentFilters.priority==='high'?'selected':''}>🟠 High</option>
+        <option value="medium" ${currentFilters.priority==='medium'?'selected':''}>🟡 Medium</option>
+        <option value="low" ${currentFilters.priority==='low'?'selected':''}>🟢 Low</option>
+      </select>
+      <select onchange="currentFilters.assigned=this.value;render()" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+        <option value="">All People</option>
+        ${USERS.map(u => `<option value="${u.id}" ${currentFilters.assigned===u.id?'selected':''}>${u.name}</option>`).join('')}
+      </select>
+      <select onchange="currentFilters.source=this.value;render()" class="border rounded-lg px-2 py-1.5 text-xs bg-white">
+        <option value="">All Sources</option>
+        <option value="meeting">🤝 Meeting</option>
+        <option value="whatsapp">💬 WhatsApp</option>
+        <option value="email">📧 Email</option>
+        <option value="direct">📌 Direct</option>
+      </select>
+    </div>
+
+    <!-- Results count -->
+    <p class="text-xs text-gray-500">${items.length} items</p>
+
+    <!-- Items -->
+    <div class="space-y-2">
+      ${items.length ? items.map(i => itemCard(i)).join('') : '<div class="text-center py-12 text-gray-400"><p class="text-4xl mb-2">📋</p><p>No items match your filters</p></div>'}
+    </div>
+  </div>`;
+}
+
+// ==================== DETAIL VIEW ====================
+function renderDetail(id) {
+  const item = ACTION_ITEMS.find(i => i.id === id);
+  if(!item) return;
+  const user = getUser(item.assigned_to);
+  const assignedBy = getUser(item.assigned_by);
+  const project = getProject(item.project_id);
+  const meeting = item.meeting_id ? MEETINGS.find(m => m.id === item.meeting_id) : null;
+  const remarks = getRemarks(item.id);
+  const ov = isOverdue(item);
+
+  document.getElementById('detail-content').innerHTML = `
+    <div class="p-4 border-b flex justify-between items-center">
+      <div class="flex items-center gap-2">${priorityBadge(item.priority)} ${statusBadge(ov && item.status!=='closed'?'overdue':item.status)}</div>
+      <button onclick="hideDetailModal()" class="text-gray-400 text-xl">&times;</button>
+    </div>
+    <div class="p-4 space-y-4">
+      <h3 class="font-bold text-lg text-primary">${item.title}</h3>
+      ${item.description ? `<p class="text-sm text-gray-600">${item.description}</p>` : ''}
+      
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <div><span class="text-gray-400">Project:</span><br><span class="font-medium">${project.name}</span></div>
+        <div><span class="text-gray-400">Assigned To:</span><br><span class="font-medium">${user.name}</span></div>
+        <div><span class="text-gray-400">Assigned By:</span><br><span class="font-medium">${assignedBy.name}</span></div>
+        <div><span class="text-gray-400">Target Date:</span><br><span class="font-medium ${ov?'text-red-600':''}">${item.target_date || 'Not set'}</span></div>
+        <div><span class="text-gray-400">Type:</span><br>${typeBadge(item.type)}</div>
+        <div><span class="text-gray-400">Source:</span><br>${sourceBadge(item.source)}</div>
+      </div>
+      ${item.source_reference ? `<div class="bg-gray-50 rounded-lg p-3 text-xs"><span class="text-gray-400">Source Reference:</span><br><span class="text-gray-600">${item.source_reference}</span></div>` : ''}
+      ${meeting ? `<div class="bg-blue-50 rounded-lg p-3 text-xs"><span class="text-blue-400">From Meeting:</span><br><span class="text-blue-700">${meeting.title} (${meeting.meeting_date})</span></div>` : ''}
+
+      <!-- Status Actions -->
+      ${item.status !== 'closed' ? `
+      <div class="flex gap-2">
+        ${item.status === 'open' ? `<button onclick="updateStatus('${id}','in_progress')" class="flex-1 bg-purple-100 text-purple-700 py-2 rounded-lg text-sm font-medium">▶ Start Progress</button>` : ''}
+        <button onclick="updateStatus('${id}','closed')" class="flex-1 bg-green-100 text-green-700 py-2 rounded-lg text-sm font-medium">✅ Close Item</button>
+      </div>` : `<div class="bg-green-50 rounded-lg p-3 text-center text-green-700 text-sm font-medium">✅ Closed on ${item.closed_date}</div>`}
+
+      <!-- Remarks Timeline -->
+      <div>
+        <h4 class="font-semibold text-sm text-primary mb-2">💬 Remarks Timeline (${remarks.length})</h4>
+        ${remarks.length ? `<div class="space-y-2 max-h-60 overflow-auto">${remarks.map(r => {
+          const ru = getUser(r.user_id);
+          return `<div class="bg-gray-50 rounded-lg p-3">
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-xs font-semibold text-primary">${ru.name}</span>
+              <span class="text-[10px] text-gray-400">${r.created_at}</span>
+            </div>
+            <p class="text-sm text-gray-700">${r.remark}</p>
+          </div>`;
+        }).join('')}</div>` : '<p class="text-xs text-gray-400">No remarks yet</p>'}
+      </div>
+
+      <!-- Add Remark -->
+      ${item.status !== 'closed' ? `
+      <form onsubmit="addRemark(event,'${id}')" class="flex gap-2">
+        <input name="remark" placeholder="Add a remark..." required class="flex-1 border rounded-lg px-3 py-2 text-sm">
+        <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg text-sm">Send</button>
+      </form>` : ''}
+    </div>`;
+}
+
+function updateStatus(id, status) {
+  const item = ACTION_ITEMS.find(i => i.id === id);
+  if(item) {
+    item.status = status;
+    item.updated_at = new Date().toISOString();
+    if(status === 'closed') item.closed_date = new Date().toISOString().split('T')[0];
+    saveItems();
+    renderDetail(id);
+    render();
+  }
+}
+
+function addRemark(e, id) {
+  e.preventDefault();
+  const remark = e.target.remark.value;
+  REMARKS.unshift({id:'r'+Date.now(), action_item_id:id, user_id:'u1', remark, created_at:new Date().toISOString().split('T')[0]});
+  e.target.reset();
+  renderDetail(id);
+}
+
+// ==================== CREATE ITEM ====================
+function createItem(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const item = {
+    id: 'a' + Date.now(),
+    meeting_id: null,
+    project_id: fd.get('project_id'),
+    title: fd.get('title'),
+    description: fd.get('description'),
+    type: fd.get('type'),
+    status: 'open',
+    priority: fd.get('priority'),
+    assigned_to: fd.get('assigned_to'),
+    assigned_by: 'u1',
+    source: fd.get('source'),
+    source_reference: fd.get('source_reference'),
+    target_date: fd.get('target_date'),
+    created_at: new Date().toISOString().split('T')[0],
+  };
+  ACTION_ITEMS.unshift(item);
+  saveItems();
+  hideCreateModal();
+  render();
+}
+
+// ==================== MEETINGS ====================
+function renderMeetings() {
+  return `<div class="fade-in space-y-4">
+    <div class="flex justify-between items-center">
+      <h3 class="font-semibold text-primary">Recent Meetings</h3>
+      <button onclick="alert('Meeting creation coming soon!')" class="bg-primary text-white px-3 py-1.5 rounded-lg text-sm">+ New Meeting</button>
+    </div>
+    <div class="space-y-3">
+      ${MEETINGS.sort((a,b) => b.meeting_date.localeCompare(a.meeting_date)).map(m => {
+        const creator = getUser(m.created_by);
+        const project = getProject(m.project_id);
+        const itemCount = ACTION_ITEMS.filter(i => i.meeting_id === m.id).length;
+        const typeLabels = {weekly:'📅 Weekly',daily:'☀️ Daily',townhall:'🏛️ Town Hall',ceo:'👔 CEO',cross_functional:'🔄 Cross-Func',ad_hoc:'⚡ Ad-hoc'};
+        return `<div class="bg-white rounded-xl p-4 border shadow-sm">
+          <div class="flex justify-between items-start">
+            <div>
+              <h4 class="font-semibold text-sm">${m.title}</h4>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="badge bg-blue-100 text-blue-700">${typeLabels[m.type]||m.type}</span>
+                <span class="text-xs text-gray-400">${m.meeting_date}</span>
+                <span class="text-xs text-gray-400">• ${project.name}</span>
+              </div>
+            </div>
+            <span class="badge bg-primary/10 text-primary">${itemCount} items</span>
+          </div>
+          ${m.summary ? `<p class="text-xs text-gray-500 mt-2">${m.summary}</p>` : ''}
+          <div class="flex items-center gap-1 mt-2">
+            ${m.attendees.slice(0,5).map(uid => {
+              const u = getUser(uid);
+              return `<div class="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center text-[9px] font-bold text-primary" title="${u.name}">${u.name.split(' ').map(n=>n[0]).join('')}</div>`;
+            }).join('')}
+            ${m.attendees.length > 5 ? `<span class="text-xs text-gray-400">+${m.attendees.length-5}</span>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+// ==================== PROJECTS ====================
+function renderProjects() {
+  return `<div class="fade-in space-y-4">
+    ${PROJECTS.map(p => {
+      const items = ACTION_ITEMS.filter(i => i.project_id === p.id);
+      const open = items.filter(i => i.status === 'open' || i.status === 'in_progress').length;
+      const closed = items.filter(i => i.status === 'closed').length;
+      const overdue = items.filter(i => isOverdue(i) || i.status === 'overdue').length;
+      const total = items.length;
+      const health = overdue > 5 ? 'red' : overdue > 2 ? 'amber' : 'green';
+      const healthColors = {red:'bg-red-500',amber:'bg-amber-500',green:'bg-green-500'};
+      const pct = total ? Math.round((closed/total)*100) : 0;
+      return `<div class="bg-white rounded-xl p-5 border shadow-sm">
+        <div class="flex justify-between items-start">
+          <div>
+            <h3 class="font-bold text-primary">${p.name}</h3>
+            <p class="text-xs text-gray-500 mt-1">${p.description}</p>
+          </div>
+          <div class="w-3 h-3 rounded-full ${healthColors[health]}" title="Health: ${health}"></div>
+        </div>
+        <div class="mt-4 grid grid-cols-4 gap-2 text-center">
+          <div><p class="text-lg font-bold">${total}</p><p class="text-[10px] text-gray-400">Total</p></div>
+          <div><p class="text-lg font-bold text-blue-600">${open}</p><p class="text-[10px] text-gray-400">Open</p></div>
+          <div><p class="text-lg font-bold text-red-600">${overdue}</p><p class="text-[10px] text-gray-400">Overdue</p></div>
+          <div><p class="text-lg font-bold text-green-600">${closed}</p><p class="text-[10px] text-gray-400">Closed</p></div>
+        </div>
+        <div class="mt-3 bg-gray-200 rounded-full h-2"><div class="bg-green-500 h-2 rounded-full" style="width:${pct}%"></div></div>
+        <p class="text-[10px] text-gray-400 mt-1">${pct}% complete</p>
+        <button onclick="currentFilters.project='${p.id}';currentFilters.status='';navigate('openpoints')" class="mt-3 text-xs text-primary hover:underline">View Open Points →</button>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+// ==================== TEAMS ====================
+function renderTeams() {
+  return `<div class="fade-in space-y-4">
+    ${TEAMS.map(t => {
+      const manager = getUser(t.manager_id);
+      const members = t.members.map(uid => getUser(uid));
+      const teamItems = ACTION_ITEMS.filter(i => t.members.includes(i.assigned_to) && i.status !== 'closed');
+      const overdue = teamItems.filter(i => isOverdue(i)).length;
+      return `<div class="bg-white rounded-xl p-4 border shadow-sm">
+        <div class="flex justify-between items-start">
+          <div>
+            <h3 class="font-bold text-primary">${t.name}</h3>
+            <p class="text-xs text-gray-500">${t.description}</p>
+          </div>
+          <span class="badge ${overdue?'bg-red-100 text-red-700':'bg-green-100 text-green-700'}">${overdue?overdue+' overdue':'On track'}</span>
+        </div>
+        <div class="mt-3 flex items-center gap-2">
+          <div class="w-8 h-8 bg-accent/20 rounded-full flex items-center justify-center text-xs font-bold text-accent">👑</div>
+          <div><p class="text-sm font-medium">${manager.name}</p><p class="text-[10px] text-gray-400">Manager</p></div>
+        </div>
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          ${members.filter(m=>m.id!==t.manager_id).map(m => {
+            const mItems = ACTION_ITEMS.filter(i => i.assigned_to === m.id && i.status !== 'closed');
+            const mOverdue = mItems.filter(i => isOverdue(i)).length;
+            return `<div class="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
+              <div class="w-7 h-7 bg-primary/10 rounded-full flex items-center justify-center text-[10px] font-bold text-primary">${m.name.split(' ').map(n=>n[0]).join('')}</div>
+              <div class="min-w-0"><p class="text-xs font-medium truncate">${m.name}</p><p class="text-[10px] text-gray-400">${mItems.length} items ${mOverdue?`<span class="text-red-500">(${mOverdue} overdue)</span>`:''}</p></div>
+            </div>`;
+          }).join('')}
+        </div>
+        <p class="text-xs text-gray-400 mt-2">${teamItems.length} active items across team</p>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+// ==================== ANALYTICS ====================
+function renderAnalytics() {
+  return `<div class="fade-in space-y-6">
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="bg-white rounded-xl p-4 border shadow-sm">
+        <h3 class="font-semibold text-sm text-primary mb-3">📊 Items by Project</h3>
+        <canvas id="chart-projects" height="200"></canvas>
+      </div>
+      <div class="bg-white rounded-xl p-4 border shadow-sm">
+        <h3 class="font-semibold text-sm text-primary mb-3">📈 Status Distribution</h3>
+        <canvas id="chart-status" height="200"></canvas>
+      </div>
+    </div>
+    <div class="bg-white rounded-xl p-4 border shadow-sm">
+      <h3 class="font-semibold text-sm text-primary mb-3">👥 Team Performance</h3>
+      <canvas id="chart-team" height="150"></canvas>
+    </div>
+    <!-- Source breakdown -->
+    <div class="bg-white rounded-xl p-4 border shadow-sm">
+      <h3 class="font-semibold text-sm text-primary mb-3">📌 Items by Source</h3>
+      <div class="grid grid-cols-4 gap-3 text-center">
+        ${['meeting','whatsapp','email','direct'].map(s => {
+          const count = ACTION_ITEMS.filter(i => i.source === s).length;
+          const icons = {meeting:'🤝',whatsapp:'💬',email:'📧',direct:'📌'};
+          return `<div class="p-3 bg-gray-50 rounded-lg"><p class="text-2xl">${icons[s]}</p><p class="text-lg font-bold mt-1">${count}</p><p class="text-[10px] text-gray-400">${s}</p></div>`;
+        }).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function initCharts() {
+  // Projects chart
+  const projCtx = document.getElementById('chart-projects');
+  if(projCtx) new Chart(projCtx, {
+    type: 'bar',
+    data: {
+      labels: PROJECTS.map(p => p.name.split(' ')[0]),
+      datasets: [
+        {label:'Open',data:PROJECTS.map(p=>ACTION_ITEMS.filter(i=>i.project_id===p.id&&i.status==='open').length),backgroundColor:'#3b82f6'},
+        {label:'In Progress',data:PROJECTS.map(p=>ACTION_ITEMS.filter(i=>i.project_id===p.id&&i.status==='in_progress').length),backgroundColor:'#8b5cf6'},
+        {label:'Overdue',data:PROJECTS.map(p=>ACTION_ITEMS.filter(i=>i.project_id===p.id&&(isOverdue(i)||i.status==='overdue')).length),backgroundColor:'#ef4444'},
+        {label:'Closed',data:PROJECTS.map(p=>ACTION_ITEMS.filter(i=>i.project_id===p.id&&i.status==='closed').length),backgroundColor:'#10b981'},
+      ]
+    },
+    options:{responsive:true,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:10}}}},scales:{x:{stacked:true},y:{stacked:true}}}
+  });
+
+  // Status chart
+  const statusCtx = document.getElementById('chart-status');
+  if(statusCtx) new Chart(statusCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Open','In Progress','Overdue','Closed'],
+      datasets: [{data:[
+        ACTION_ITEMS.filter(i=>i.status==='open').length,
+        ACTION_ITEMS.filter(i=>i.status==='in_progress').length,
+        ACTION_ITEMS.filter(i=>isOverdue(i)||i.status==='overdue').length,
+        ACTION_ITEMS.filter(i=>i.status==='closed').length,
+      ],backgroundColor:['#3b82f6','#8b5cf6','#ef4444','#10b981']}]
+    },
+    options:{responsive:true,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:10}}}}}
+  });
+
+  // Team chart
+  const teamCtx = document.getElementById('chart-team');
+  if(teamCtx) new Chart(teamCtx, {
+    type: 'bar',
+    data: {
+      labels: USERS.slice(1,8).map(u => u.name.split(' ')[0]),
+      datasets: [
+        {label:'Active',data:USERS.slice(1,8).map(u=>ACTION_ITEMS.filter(i=>i.assigned_to===u.id&&i.status!=='closed').length),backgroundColor:'#3b82f6'},
+        {label:'Overdue',data:USERS.slice(1,8).map(u=>ACTION_ITEMS.filter(i=>i.assigned_to===u.id&&(isOverdue(i)||i.status==='overdue')).length),backgroundColor:'#ef4444'},
+      ]
+    },
+    options:{indexAxis:'y',responsive:true,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:10}}}}}
+  });
+}
+
+// ==================== NOTIFICATIONS ====================
+function renderNotifications() {
+  const notifs = [
+    {type:'overdue',msg:'Office design feedback consolidation is 2 days overdue',time:'2 hours ago',ref:'a1'},
+    {type:'overdue',msg:'SMT line calibration overdue since February',time:'3 hours ago',ref:'a7'},
+    {type:'assignment',msg:'New critical item: 440V panel safety clearance check',time:'5 hours ago',ref:'a20'},
+    {type:'reminder',msg:'Honda meeting agenda due in 2 days',time:'Today',ref:'a8'},
+    {type:'mention',msg:'Kartik added remark on cable routing item',time:'Yesterday',ref:'a3'},
+  ];
+  return `<div class="fade-in space-y-3">
+    ${notifs.map(n => {
+      const icons = {overdue:'🔴',assignment:'📌',reminder:'⏰',mention:'💬'};
+      return `<div onclick="showDetailModal('${n.ref}')" class="bg-white rounded-lg p-3 border shadow-sm cursor-pointer hover:shadow-md flex items-start gap-3">
+        <span class="text-lg">${icons[n.type]}</span>
+        <div class="flex-1"><p class="text-sm">${n.msg}</p><p class="text-[10px] text-gray-400">${n.time}</p></div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+// ==================== INIT ====================
+navigate('dashboard');
+</script>
+</body>
+</html>
